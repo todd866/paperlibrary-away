@@ -1,0 +1,96 @@
+/*
+ * Paper in a dark cabin.
+ *
+ * The reading surface is warm and low-contrast because most of this app's life is spent in a
+ * dimmed cabin at night, where a white page is painful and pure black on grey is illegible.
+ */
+:root {
+  --ink: #e8dcc8;
+  --ink-dim: #9d9384;
+  --ground: #12100e;
+  --ground-raised: #1c1916;
+  --rule: #2e2a25;
+  --accent: #c8a15a;
+  --paper: #12100e;
+  --paper-ink: #e8dcc8;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  --ink: #241f18;
+  --ink-dim: #6b6152;
+  --ground: #f4ede0;
+  --ground-raised: #fbf6ec;
+  --rule: #ddd2bf;
+  --accent: #8a6520;
+  --paper: #f4ede0;
+  --paper-ink: #241f18;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overscroll-behavior: none; /* no rubber-banding while turning pages */
+}
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Tiles rise into place as the shelf assembles. */
+@keyframes away-rise {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.tile {
+  width: 100%;
+  display: block;
+  text-align: left;
+  padding: 16px 18px;
+  border-radius: 13px;
+  background: var(--ground-raised);
+  border: 1px solid var(--rule);
+  transition: transform .16s cubic-bezier(0.32, 0.72, 0, 1), background-color .16s ease, border-color .16s ease;
+}
+
+/* A press that yields under the finger is most of what makes a web app feel like an app. */
+.tile:active {
+  transform: scale(0.975);
+  background: color-mix(in srgb, var(--ground-raised) 82%, var(--accent) 18%);
+  border-color: color-mix(in srgb, var(--rule) 60%, var(--accent) 40%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
