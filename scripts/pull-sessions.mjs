@@ -13,7 +13,7 @@
  */
 import { constants } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { access, mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -82,6 +82,13 @@ export function buildSessionLines(sessions) {
   return lines;
 }
 
+const fileText = (lines) => (lines.length ? `${lines.join("\n")}\n` : "");
+
+/** True when the file already holds exactly these sittings, so the pull has nothing to write or log. */
+export async function alreadyWritten(outputPath, lines) {
+  return (await readFile(outputPath, "utf8").catch(() => null)) === fileText(lines);
+}
+
 /** Replace the file in one step, so a reader never sees a half-written history. */
 export async function atomicWriteLines(outputPath, lines) {
   // A unique name, so two overlapping pulls cannot write into one temporary file, and the folder
@@ -89,7 +96,7 @@ export async function atomicWriteLines(outputPath, lines) {
   await mkdir(dirname(outputPath), { recursive: true, mode: 0o700 });
   const temporary = `${outputPath}.${process.pid}.${randomUUID()}.tmp`;
   try {
-    await writeFile(temporary, lines.length ? `${lines.join("\n")}\n` : "", { mode: 0o600 });
+    await writeFile(temporary, fileText(lines), { mode: 0o600 });
     await rename(temporary, outputPath);
   } catch (error) {
     await unlink(temporary).catch(() => {});
@@ -124,6 +131,7 @@ async function main() {
   const output = outputArgument(process.argv.slice(2));
   const sessions = await readPrivateJson(SESSIONS, []);
   const lines = buildSessionLines(sessions);
+  if (await alreadyWritten(output, lines)) return;
   await atomicWriteLines(output, lines);
   await access(output, constants.R_OK);
   console.log(`Pulled ${lines.length} Away session(s) to ${output}`);

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { atomicWriteJson, buildSidecar, identityKey, knownBooks, SIDECAR_SCHEMA } from "./pull-positions.mjs";
+import { alreadyWritten, atomicWriteJson, buildSidecar, identityKey, knownBooks, SIDECAR_SCHEMA } from "./pull-positions.mjs";
 
 test("buildSidecar keeps only validated non-secret locator metadata", () => {
   const sidecar = buildSidecar(
@@ -55,6 +55,23 @@ test("atomicWriteJson replaces a complete owner-only file", async () => {
 
     assert.deepEqual(JSON.parse(await readFile(output, "utf8")), { version: 2, complete: true });
     assert.equal((await stat(output)).mode & 0o777, 0o600);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("an unchanged pull is recognised whatever its time, and any change is not", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "away-pull-test-"));
+  const output = join(directory, "positions.json");
+  const at = (fraction, time) => buildSidecar([{ id: "book", title: "Red Mars" }],
+    { book: { spine: 3, fraction, ts: "2026-12-22T06:00:00Z" } }, new Date(time));
+  try {
+    assert.equal(await alreadyWritten(output, at(0.5, "2026-12-22T06:00:00Z")), false);
+    await atomicWriteJson(output, at(0.5, "2026-12-22T06:00:00Z"));
+    assert.equal(await alreadyWritten(output, at(0.5, "2026-12-22T06:00:30Z")), true);
+    assert.equal(await alreadyWritten(output, at(0.6, "2026-12-22T06:00:30Z")), false);
+    await writeFile(output, "{ half a file");
+    assert.equal(await alreadyWritten(output, at(0.5, "2026-12-22T06:00:30Z")), false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-import { atomicWriteLines, buildSessionLines } from "./pull-sessions.mjs";
+import { alreadyWritten, atomicWriteLines, buildSessionLines } from "./pull-sessions.mjs";
 
 function session(overrides = {}) {
   return {
@@ -76,4 +76,14 @@ test("the file is replaced whole and owner-only", async () => {
   // An empty pull must truncate rather than leave yesterday's history in place.
   await atomicWriteLines(out, []);
   assert.equal(await readFile(out, "utf8"), "");
+});
+
+test("sittings already on the Mac are recognised, and a new one is not", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "away-sessions-test-"));
+  const output = join(directory, "sessions.jsonl");
+  const one = buildSessionLines([session()]);
+  assert.equal(await alreadyWritten(output, []), false, "a missing file is written once, even when empty");
+  await atomicWriteLines(output, one);
+  assert.equal(await alreadyWritten(output, one), true);
+  assert.equal(await alreadyWritten(output, buildSessionLines([session(), session({ sessionId: "s2" })])), false);
 });

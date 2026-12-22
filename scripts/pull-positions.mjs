@@ -12,7 +12,7 @@
 import { get } from "@vercel/blob";
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { access, chmod, mkdir, open, rename, unlink } from "node:fs/promises";
+import { access, chmod, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -162,6 +162,20 @@ export async function atomicWriteJson(outputPath, value) {
   }
 }
 
+/**
+ * True when the file already says this, whenever it was pulled. The job runs every 30 seconds and the
+ * phone changes a few times a day: rewriting and logging the rest was 2,880 flushed writes a day and a
+ * 70 MB log (Dec 2026).
+ */
+export async function alreadyWritten(outputPath, sidecar) {
+  try {
+    const saved = JSON.parse(await readFile(outputPath, "utf8"));
+    return saved.schema === sidecar.schema && JSON.stringify(saved.books) === JSON.stringify(sidecar.books);
+  } catch {
+    return false;
+  }
+}
+
 function outputArgument(argv) {
   const index = argv.indexOf("--output");
   if (index < 0) {
@@ -181,6 +195,7 @@ async function main() {
     readPrivateJson(POSITIONS, {}),
   ]);
   const sidecar = buildSidecar(knownBooks(manifest, shelved), positions);
+  if (await alreadyWritten(output, sidecar)) return;
   await atomicWriteJson(output, sidecar);
   await access(output, constants.R_OK);
   console.log(`Pulled ${Object.keys(sidecar.books).length} Away position(s) to ${output}`);
